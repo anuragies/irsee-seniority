@@ -1,54 +1,46 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>IRSEE Seniority List</title>
+  <title>IRSEE Cadre Portal</title>
 
   <link rel="stylesheet"
     href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
-    body {
-      font-family: 'Segoe UI', sans-serif;
-      margin: 0;
-      background: #f5f7fa;
-    }
+    body { font-family: 'Segoe UI', sans-serif; margin:0; background:#f4f6f9; }
 
     header {
-      background: #002147;
-      color: white;
-      padding: 20px;
-      text-align: center;
+      background:#002147;
+      color:white;
+      padding:20px;
+      text-align:center;
     }
 
-    header h1 {
-      margin: 0;
-      font-size: 24px;
-    }
+    .container { padding:20px; }
 
-    .container {
-      padding: 20px;
-    }
+    .stats { font-weight:bold; margin-bottom:10px; }
 
-    .stats {
-      margin-bottom: 15px;
-      font-weight: bold;
-      color: #002147;
-    }
+    .filters { margin-bottom:15px; }
+
+    select { padding:6px; margin-right:10px; }
 
     table.dataTable thead {
-      background: #003366;
-      color: white;
+      background:#003366;
+      color:white;
     }
 
-    .filter-container {
-      margin-bottom: 15px;
+    .retiring-soon {
+      background-color:#ffe5e5 !important;
     }
 
-    select {
-      padding: 6px;
-      margin-right: 10px;
+    #chartContainer {
+      margin-top:40px;
+      background:white;
+      padding:20px;
+      border-radius:8px;
     }
   </style>
 </head>
@@ -56,21 +48,22 @@
 <body>
 
 <header>
-  <h1>Indian Railway Service of Electrical Engineers (IRSEE)</h1>
-  <div>Cadre – Serving Officers (Live Seniority List)</div>
+  <h1>Indian Railway Service of Electrical Engineers</h1>
+  <div>Cadre – Live Seniority & Retirement Dashboard</div>
 </header>
 
 <div class="container">
 
   <div class="stats">
-    Total Officers: <span id="totalCount">Loading...</span>
+    Total Officers: <span id="totalCount"></span>
   </div>
 
-  <div class="filter-container">
+  <div class="filters">
     Filter by Batch:
-    <select id="batchFilter">
-      <option value="">All</option>
-    </select>
+    <select id="batchFilter"><option value="">All</option></select>
+
+    Filter by Retirement Year:
+    <select id="retYearFilter"><option value="">All</option></select>
   </div>
 
   <table id="irseeTable" class="display" style="width:100%">
@@ -82,10 +75,16 @@
         <th>Railway</th>
         <th>Designation</th>
         <th>DOB</th>
+        <th>Retirement</th>
       </tr>
     </thead>
     <tbody></tbody>
   </table>
+
+  <div id="chartContainer">
+    <h3>Retirement Forecast (Year-wise)</h3>
+    <canvas id="retirementChart"></canvas>
+  </div>
 
 </div>
 
@@ -101,39 +100,99 @@ $(document).ready(function () {
 
       let rows = "";
       let batches = new Set();
+      let retirementYears = new Set();
+      let retirementCount = {};
+
+      const months = ["JAN","FEB","MAR","APR","MAY","JUN",
+                      "JUL","AUG","SEP","OCT","NOV","DEC"];
+
+      const today = new Date();
+      const twoYearsLater = new Date();
+      twoYearsLater.setFullYear(today.getFullYear() + 2);
 
       data.forEach(officer => {
 
         batches.add(officer["BATCH"]);
 
-        rows += `<tr>
+        let retirementFormatted = "";
+        let retirementDate = null;
+
+        if (officer["DOB"]) {
+
+          let dob = new Date(officer["DOB"]);
+
+          if (!isNaN(dob)) {
+            dob.setFullYear(dob.getFullYear() + 60);
+            retirementDate = dob;
+
+            let month = months[dob.getMonth()];
+            let year = dob.getFullYear();
+
+            retirementFormatted = `${month}-${year}`;
+
+            retirementYears.add(year);
+
+            retirementCount[year] = (retirementCount[year] || 0) + 1;
+          }
+        }
+
+        let highlightClass = "";
+        if (retirementDate && retirementDate <= twoYearsLater && retirementDate >= today) {
+          highlightClass = "retiring-soon";
+        }
+
+        rows += `<tr class="${highlightClass}">
           <td>${officer["SN"] || ""}</td>
           <td>${officer["BATCH"] || ""}</td>
           <td>${officer["NAME"] || ""}</td>
           <td>${officer["Railway"] || ""}</td>
           <td>${officer["Designation"] || ""}</td>
           <td>${officer["DOB"] || ""}</td>
+          <td>${retirementFormatted}</td>
         </tr>`;
       });
 
       $("#irseeTable tbody").html(rows);
 
       const table = $('#irseeTable').DataTable({
-        pageLength: 50
+        pageLength: 50,
+        order: [[6, "asc"]] // Sort by retirement column
       });
 
-      // Total Count
       $("#totalCount").text(data.length);
 
-      // Populate Batch Filter
+      // Batch Filter
       batches = Array.from(batches).sort();
       batches.forEach(batch => {
         $("#batchFilter").append(`<option value="${batch}">${batch}</option>`);
       });
 
-      // Filter by Batch
       $("#batchFilter").on("change", function () {
         table.column(1).search(this.value).draw();
+      });
+
+      // Retirement Year Filter
+      retirementYears = Array.from(retirementYears).sort();
+      retirementYears.forEach(year => {
+        $("#retYearFilter").append(`<option value="${year}">${year}</option>`);
+      });
+
+      $("#retYearFilter").on("change", function () {
+        table.column(6).search(this.value).draw();
+      });
+
+      // Chart
+      const ctx = document.getElementById('retirementChart').getContext('2d');
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(retirementCount).sort(),
+          datasets: [{
+            label: 'Number of Retirements',
+            data: Object.keys(retirementCount).sort().map(y => retirementCount[y])
+          }]
+        }
       });
 
     });
