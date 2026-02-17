@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>IRSEE Seniority List</title>
+  <link rel="stylesheet"
+    href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+
+  <style>
+    body { font-family: Arial, padding: 20px; background: #f4f7fb; }
+    h2 { text-align: center; color: #003366; }
+    table { background: white; }
+  </style>
+</head>
+<body>
+
+<h2>IRSEE Officers Seniority List</h2>
+
+<table id="irseeTable" class="display" style="width:100%">
+  <thead>
+    <tr>
+      <th>SN</th><th>Batch</th><th>Name</th><th>Railway</th>
+      <th>Designation</th><th>DOB</th><th>R-Month</th><th>R-Year</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+$(document).ready(function () {
+
+  fetch("YOUR_JSON_URL")
+    .then(res => res.json())
+    .then(data => {
+
+      let rows = "";
+      data.forEach(officer => {
+        rows += `<tr>
+          <td>${officer["SN"] || ""}</td>
+          <td>${officer["BATCH"] || ""}</td>
+          <td>${officer["NAME"] || ""}</td>
+          <td>${officer["Railway"] || ""}</td>
+          <td>${officer["Designation"] || ""}</td>
+          <td>${officer["DOB"] || ""}</td>
+          <td>${officer["R-MONTH"] || ""}</td>
+          <td>${officer["R-YEAR"] || ""}</td>
+        </tr>`;
+      });
+
+      $("#irseeTable tbody").html(rows);
+
+      $('#irseeTable').DataTable({
+        "pageLength": 50
+      });
+
+    }).catch(err => {
+      alert("Failed to load data — check JSON URL and sheet sharing settings");
+    });
+
+});
+</script>
+
+</body>
+</html>
