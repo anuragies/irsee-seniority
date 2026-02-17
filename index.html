@@ -2,40 +2,110 @@
 <html>
 <head>
   <title>IRSEE Seniority List</title>
+
   <link rel="stylesheet"
     href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
 
   <style>
-    body { font-family: Arial, padding: 20px; background: #f4f7fb; }
-    h2 { text-align: center; color: #003366; }
-    table { background: white; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      background: #f5f7fa;
+    }
+
+    header {
+      background: #002147;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .container {
+      padding: 20px;
+    }
+
+    .stats {
+      margin-bottom: 15px;
+      font-weight: bold;
+      color: #002147;
+    }
+
+    table.dataTable thead {
+      background: #003366;
+      color: white;
+    }
+
+    .filter-container {
+      margin-bottom: 15px;
+    }
+
+    select {
+      padding: 6px;
+      margin-right: 10px;
+    }
   </style>
 </head>
+
 <body>
 
-<h2>IRSEE Officers Seniority List</h2>
+<header>
+  <h1>Indian Railway Service of Electrical Engineers (IRSEE)</h1>
+  <div>Cadre – Serving Officers (Live Seniority List)</div>
+</header>
 
-<table id="irseeTable" class="display" style="width:100%">
-  <thead>
-    <tr>
-      <th>SN</th><th>Batch</th><th>Name</th><th>Railway</th>
-      <th>Designation</th><th>DOB</th><th>R-Month</th><th>R-Year</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
+<div class="container">
+
+  <div class="stats">
+    Total Officers: <span id="totalCount">Loading...</span>
+  </div>
+
+  <div class="filter-container">
+    Filter by Batch:
+    <select id="batchFilter">
+      <option value="">All</option>
+    </select>
+  </div>
+
+  <table id="irseeTable" class="display" style="width:100%">
+    <thead>
+      <tr>
+        <th>SN</th>
+        <th>Batch</th>
+        <th>Name</th>
+        <th>Railway</th>
+        <th>Designation</th>
+        <th>DOB</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+</div>
 
 <script>
+
+const jsonURL = "https://opensheet.elk.sh/1cjUX6EbXbDewzOTmZIGpOOB1yMkq54XZq_xFPjHuUq8/Cadre%20minus%20retirements";
+
 $(document).ready(function () {
 
-  fetch("YOUR_JSON_URL")
+  fetch(jsonURL)
     .then(res => res.json())
     .then(data => {
 
       let rows = "";
+      let batches = new Set();
+
       data.forEach(officer => {
+
+        batches.add(officer["BATCH"]);
+
         rows += `<tr>
           <td>${officer["SN"] || ""}</td>
           <td>${officer["BATCH"] || ""}</td>
@@ -43,22 +113,33 @@ $(document).ready(function () {
           <td>${officer["Railway"] || ""}</td>
           <td>${officer["Designation"] || ""}</td>
           <td>${officer["DOB"] || ""}</td>
-          <td>${officer["R-MONTH"] || ""}</td>
-          <td>${officer["R-YEAR"] || ""}</td>
         </tr>`;
       });
 
       $("#irseeTable tbody").html(rows);
 
-      $('#irseeTable').DataTable({
-        "pageLength": 50
+      const table = $('#irseeTable').DataTable({
+        pageLength: 50
       });
 
-    }).catch(err => {
-      alert("Failed to load data — check JSON URL and sheet sharing settings");
+      // Total Count
+      $("#totalCount").text(data.length);
+
+      // Populate Batch Filter
+      batches = Array.from(batches).sort();
+      batches.forEach(batch => {
+        $("#batchFilter").append(`<option value="${batch}">${batch}</option>`);
+      });
+
+      // Filter by Batch
+      $("#batchFilter").on("change", function () {
+        table.column(1).search(this.value).draw();
+      });
+
     });
 
 });
+
 </script>
 
 </body>
